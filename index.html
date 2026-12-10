@@ -81,7 +81,7 @@ button:hover{border-color:var(--accent)}
 <div class="row"><select id="pick" aria-label="الصنف"></select><input id="qty" type="number" min="1" value="1" aria-label="الكمية"><input id="uprice" type="number" min="0" step="any" placeholder="سعر القطعة" aria-label="سعر القطعة"><button id="add">ضيف للفاتورة</button></div>
 <div class="row"><input id="client" placeholder="اسم العميل (اختياري)"><input id="disc" type="number" min="0" step="any" placeholder="خصم بالجنيه (اختياري)"></div>
 <div class="wrap"><table id="cart"></table></div>
-<p class="row"><button class="main" id="save">احفظ الفاتورة</button><button id="prt" hidden>اطبع الفاتورة</button><button id="pdf" hidden>حمّل الفاتورة PDF</button><label style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="autoPrint"> اطبع تلقائياً بعد الحفظ</label></p>
+<p class="row"><button class="main" id="save">احفظ الفاتورة</button><button id="prt" hidden>اطبع الفاتورة</button><button id="img" hidden>حمّل الفاتورة صورة</button><button id="pdf" hidden>حمّل الفاتورة PDF</button><label style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="autoPrint"> اطبع تلقائياً بعد الحفظ</label></p>
 </section>
 
 <section id="stock" class="on">
@@ -634,6 +634,16 @@ async function download(x,mode){
   }
   $('hint').hidden=false;
   const show=why=>{$('shot').src=image;$('why').textContent=why;$('view').hidden=false};
+  if(mode==='image'){
+   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+   if(!blob)return show('تعذر إنشاء الصورة.');
+   const name='invoice-'+x.id+'.png',file=new File([blob],name,{type:'image/png'});
+   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:'فاتورة'});return}catch(e){if(e.name==='AbortError')return}
+   }
+   try{await downloads.save({filename:name,data:blob})}catch(e){show('التحميل مانجحش.')}
+   return;
+  }
   if(!window.jspdf)return show('مكتبة PDF ماتحمّلتش.');
   if(!downloads)return show('التحميل المباشر مش متاح هنا.');
   const doc=new window.jspdf.jsPDF({unit:'px',format:[w,h]});
@@ -644,15 +654,16 @@ async function download(x,mode){
 }
 $('pdf').onclick=()=>download(last);
 $('prt').onclick=()=>download(last,'print');
+$('img').onclick=()=>download(last,'image');
 $('autoPrint').checked=localStorage.getItem('amana-auto')==='1';
 $('autoPrint').onchange=()=>localStorage.setItem('amana-auto',$('autoPrint').checked?'1':'0');
 function actions(x){
  const box=document.createElement('span');
- box.append(btn('طباعة',()=>download(x,'print')),' ',btn('PDF',()=>download(x)),' ',btn('مرتجع',b=>{
+ box.append(btn('طباعة',()=>download(x,'print')),' ',btn('صورة',()=>download(x,'image')),' ',btn('PDF',()=>download(x)),' ',btn('مرتجع',b=>{
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent='تلغي الفاتورة؟';return}
   run(async()=>{
    apply(await api('refundSale',{id:x.id}));
-   if(last&&last.id===x.id)$('pdf').hidden=$('prt').hidden=true;
+   if(last&&last.id===x.id)$('pdf').hidden=$('prt').hidden=$('img').hidden=true;
    say('الفاتورة اتلغت والكمية رجعت للمخزن.');
   });
  }));
@@ -694,7 +705,7 @@ const cartSig=()=>JSON.stringify([cart.map(i=>[i.id,i.qty,i.price]),$('client').
 function apply(j){
  products=j.products;sales=j.sales;expenses=j.expenses;rev=j.rev;
  if(pending&&sales.some(s=>s.id===pending.id)){
-  if(cartSig()===pending.sig){cart=[];$('client').value='';$('disc').value='';last=sales.find(s=>s.id===pending.id);$('pdf').hidden=$('prt').hidden=false;say('الفاتورة اتحفظت.')}
+  if(cartSig()===pending.sig){cart=[];$('client').value='';$('disc').value='';last=sales.find(s=>s.id===pending.id);$('pdf').hidden=$('prt').hidden=$('img').hidden=false;say('الفاتورة اتحفظت.')}
   pending=null;
  }
 }
@@ -763,7 +774,7 @@ $('save').onclick=()=>run(async()=>{
  try{
   const j=await api('createSale',{sale:{id:pending.id,client:$('client').value.trim(),discount:disc,items:items.map(i=>({id:i.id,qty:i.qty,price:i.price,list:i.list}))}});
   apply(j);pending=null;last=sales.find(s=>s.id===j.saleId)||last;
-  cart=[];$('client').value='';$('disc').value='';$('pdf').hidden=$('prt').hidden=!last;
+  cart=[];$('client').value='';$('disc').value='';$('pdf').hidden=$('prt').hidden=$('img').hidden=!last;
   say('الفاتورة اتحفظت.');
   if($('autoPrint').checked&&last)setTimeout(()=>download(last,'print'),300);
  }catch(e){
