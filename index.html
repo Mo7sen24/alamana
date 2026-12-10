@@ -690,7 +690,7 @@ async function download(x,mode){
  try{
   await document.fonts.load('600 24px Cairo','فاتورة');
   const logo=new Image();logo.src=LOGO;await logo.decode();
-  const w=800,h=Math.max(1131,780+x.items.length*44),c=document.createElement('canvas');c.width=w*2;c.height=h*2;
+  const w=800,h=Math.max(1131,700+x.items.length*44),c=document.createElement('canvas');c.width=w*2;c.height=h*2;
   const g=c.getContext('2d');g.scale(2,2);g.direction='rtl';
   const box=(color,l,t,bw,bh)=>{g.fillStyle=color;g.fillRect(l,t,bw,bh)};
   const text=(t,at,y,size=18,color='#17202b',align='right',max)=>{g.font=`600 ${size}px Cairo,Tahoma`;g.fillStyle=color;g.textAlign=align;g.fillText(t,at,y,max)};
@@ -707,7 +707,7 @@ async function download(x,mode){
   const sum=(k,v)=>{text(k,380,y);text(v,60,y,18,'#17202b','left');y+=34};
   sum('المجموع',money(x.total+(x.discount||0)));sum('الخصم',money(x.discount||0));if(owe(x)>0){sum('المدفوع',money(x.paid));sum('المتبقي على العميل',money(owe(x)))}
   box('#f5b700',40,y-14,360,54);text('المطلوب',380,y+22,24);text(money(x.total),60,y+22,24,'#17202b','left');
-  text('شكراً لتعاملكم معنا',400,h-215,20,'#5d6b7a','center');box('#f5b700',40,h-195,720,3);g.drawImage(logo,180,h-180,440,440*logo.height/logo.width);
+  text('شكراً لتعاملكم معنا',400,h-133,20,'#5d6b7a','center');box('#f5b700',40,h-113,720,3);g.drawImage(logo,290,h-98,220,220*logo.height/logo.width);
   const image=c.toDataURL('image/jpeg',.92);
   if(mode==='print'){
    $('shot').src=image;$('why').textContent='';$('hint').hidden=true;$('view').hidden=false;
