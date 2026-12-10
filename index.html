@@ -21,6 +21,12 @@ nav{margin:14px 0}
 input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-width:0}
 button{cursor:pointer;font-weight:600}
 .main,nav .on{background:var(--accent);color:#17202b;border-color:var(--accent)}
+#combo{position:relative;flex:2 1 220px;min-width:0}
+#pickBtn{width:100%;display:flex;justify-content:space-between;gap:8px;text-align:right}#pickBtn::after{content:'▾'}
+#drop{position:absolute;inset-inline:0;top:calc(100% + 4px);z-index:15;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;box-shadow:0 8px 24px #0004}
+#drop[hidden]{display:none}#drop input{width:100%;box-sizing:border-box;margin-bottom:6px}
+#opts{max-height:260px;overflow:auto}#opts button{display:block;width:100%;text-align:right;border-color:transparent}
+#opts button:hover,#opts button:focus-visible,#opts button[aria-selected=true]{border-color:var(--accent)}
 .row{margin-bottom:10px}.row>input,.row>select{flex:1 1 130px}
 .wrap{overflow-x:auto;background:var(--card);border-radius:8px}
 table{width:100%;border-collapse:collapse;white-space:nowrap}
@@ -80,7 +86,7 @@ button:hover{border-color:var(--accent)}
 <div id="msg" role="status">جاري التحميل…</div>
 
 <section id="sell">
-<div class="row"><input id="pickSearch" type="search" placeholder="دوّر على الصنف…" aria-label="بحث عن صنف" autocomplete="off"><select id="pick" aria-label="الصنف"></select><input id="qty" type="number" min="1" value="1" aria-label="الكمية"><input id="uprice" type="number" min="0" step="any" placeholder="سعر القطعة" aria-label="سعر القطعة"><button id="add">ضيف للفاتورة</button></div>
+<div class="row"><div id="combo"><button type="button" id="pickBtn" aria-haspopup="listbox" aria-expanded="false"></button><div id="drop" hidden><input id="pickSearch" type="search" placeholder="دوّر على الصنف…" aria-label="بحث عن صنف" autocomplete="off"><div id="opts" role="listbox"></div></div><select id="pick" hidden></select></div><input id="qty" type="number" min="1" value="1" aria-label="الكمية"><input id="uprice" type="number" min="0" step="any" placeholder="سعر القطعة" aria-label="سعر القطعة"><button id="add">ضيف للفاتورة</button></div>
 <div class="row"><input id="client" placeholder="اسم العميل (إجباري لو عليه باقي)"><input id="paid" type="number" min="0" step="any" placeholder="المدفوع (فاضي = دفع كله)" aria-label="المدفوع"><input id="disc" type="number" min="0" step="any" placeholder="خصم بالجنيه (اختياري)"></div>
 <div class="wrap"><table id="cart"></table></div>
 <p class="row"><button class="main" id="save">احفظ الفاتورة</button><button id="prt" hidden>اطبع الفاتورة</button><button id="img" hidden>حمّل الفاتورة صورة</button><button id="pdf" hidden>حمّل الفاتورة PDF</button><label style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="autoPrint"> اطبع تلقائياً بعد الحفظ</label></p>
@@ -585,14 +591,36 @@ const cartTotal=()=>Math.max(0,cart.reduce((a,i)=>a+i.price*i.qty,0)-(+$('disc')
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 function field(label,type,val,on,step){const l=mk('label','',label),i=mk('input');i.type=type;if(type==='number'){i.min=0;i.step=step||'any'}i.value=val;i.oninput=()=>on(i.value);l.append(i);return l}
 function fillPick(){
- const sel=$('pick').value,list=products.filter(p=>hit(p.name,$('pickSearch').value));
- const opts=list.map(p=>new Option(`${p.name} (متاح ${p.count})`,p.id));
- if(!opts.length){const o=new Option(products.length?'مفيش صنف بالاسم ده':'لسه مفيش أصناف','');o.disabled=true;opts.push(o)}
- $('pick').replaceChildren(...opts);
- if(list.some(p=>p.id===sel))$('pick').value=sel;
+ const sel=$('pick').value;
+ $('pick').replaceChildren(...products.map(p=>new Option(p.name,p.id)));
+ if(products.some(p=>p.id===sel))$('pick').value=sel;
+ showPick();
 }
-$('pickSearch').oninput=()=>{fillPick();syncPrice(true)};
-$('pickSearch').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('qty').focus();$('qty').select()}else if(e.key==='ArrowDown'){e.preventDefault();$('pick').focus()}};
+function showPick(){
+ const cur=products.find(p=>p.id===$('pick').value),list=products.filter(p=>hit(p.name,$('pickSearch').value)),label=p=>`${p.name} (متاح ${p.count})`;
+ $('pickBtn').textContent=cur?label(cur):'لسه مفيش أصناف';
+ const rows=list.map(p=>{const b=mk('button','',label(p));b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected',p===cur);b.onclick=()=>choose(p.id);return b});
+ $('opts').replaceChildren(...(rows.length?rows:[mk('div','',products.length?'مفيش صنف بالاسم ده':'لسه مفيش أصناف')]));
+}
+function openDrop(on){
+ $('drop').hidden=!on;$('pickBtn').setAttribute('aria-expanded',on);
+ if(on){$('pickSearch').value='';showPick();$('pickSearch').focus()}
+}
+function choose(id){
+ $('pick').value=id;openDrop(false);showPick();syncPrice(true);$('qty').focus();$('qty').select();
+}
+$('pickBtn').onclick=()=>openDrop($('drop').hidden);
+$('pickSearch').oninput=showPick;
+$('pickSearch').onkeydown=e=>{
+ if(e.key==='Enter'){e.preventDefault();const p=products.find(p=>hit(p.name,$('pickSearch').value));if(p)choose(p.id)}
+ else if(e.key==='ArrowDown'){e.preventDefault();$('opts').querySelector('button')?.focus()}
+};
+$('opts').onkeydown=e=>{
+ const to=e.key==='ArrowDown'?e.target.nextElementSibling:e.key==='ArrowUp'?e.target.previousElementSibling||$('pickSearch'):null;
+ if(to){e.preventDefault();to.focus()}
+};
+$('combo').addEventListener('keydown',e=>{if(e.key==='Escape'){openDrop(false);$('pickBtn').focus()}});
+document.addEventListener('pointerdown',e=>{if(!$('combo').contains(e.target))openDrop(false)});
 $('paid').oninput=render;
 function toggle(x,m){modes[x.id]=modes[x.id]===m?undefined:m;delete drafts[x.id];opened.add(x.id);render()}
 function panel(x){
@@ -805,7 +833,6 @@ $('saveP').onclick=()=>run(async()=>{
  if(products.some(x=>x.id!==p.id&&norm(x.name)===norm(p.name)))return say('المنتج ده متسجل قبل كده، دوس «عدّل» عليه.');
  apply(await api('saveProduct',{product:p,isNew:!editing,baseCount:editBase}));editing=null;editBase=null;['name','buy','price','count','min'].forEach(k=>$(k).value='');
 });
-$('pick').onchange=()=>syncPrice(true);
 $('add').onclick=()=>{
  const p=products.find(x=>x.id===$('pick').value),q=Math.floor(+$('qty').value),pr=Math.round((+$('uprice').value)*100)/100;
  if(!p||q<1)return say('اختار صنف وكمية صحيحة.');
