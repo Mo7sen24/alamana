@@ -37,6 +37,9 @@ label{flex:1 1 130px;display:flex;flex-direction:column;gap:4px;font-weight:600}
 .cost{font-size:1.7rem;font-weight:800}
 .left{align-self:flex-start;background:var(--bg);border-radius:99px;padding:2px 12px;font-weight:600}
 .few .left{color:var(--bad);font-weight:800}
+#login{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
+#login form{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--accent);border-radius:12px;padding:22px;width:min(360px,100%);display:flex;flex-direction:column;gap:12px;text-align:center}
+#login h2{margin:0;font-size:1.3rem}#login p{margin:0;color:var(--mute)}#lerr{color:var(--bad);min-height:1.4em;font-weight:600}
 [hidden]{display:none!important}
 #view{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);padding:calc(16px + env(safe-area-inset-top,0px)) 16px 16px;text-align:center}
 #shot{max-width:100%;width:600px}
@@ -101,7 +104,7 @@ button:hover{border-color:var(--accent)}
 <label>كلمة السر الحالية<input id="oldPw" type="password" autocomplete="current-password"></label>
 <label>كلمة السر الجديدة (8 حروف أو أكتر)<input id="newPw" type="password" autocomplete="new-password"></label>
 <label>تأكيد كلمة السر الجديدة<input id="newPw2" type="password" autocomplete="new-password"></label>
-<button class="main" id="changePw">غيّر كلمة السر</button>
+<button class="main" id="changePw">غيّر كلمة السر</button><button id="logout">تسجيل خروج</button>
 </div>
 </section>
 
@@ -118,6 +121,12 @@ button:hover{border-color:var(--accent)}
 </section>
 <div id="view" hidden><button class="main" onclick="this.parentNode.hidden=true">إغلاق</button> <button onclick="window.print()">اطبع</button><p><span id="why"></span><span id="hint"> دي صورة الفاتورة: احفظها بالضغط المطول عليها (أو كليك يمين)، أو صوّر الشاشة.</span></p><img id="shot" alt="الفاتورة"></div>
 </main>
+<div id="login" hidden><form id="lf" autocomplete="on">
+<h2>شركة الأمانة للكهرباء</h2><p>تسجيل الدخول</p>
+<input id="lpw" type="password" placeholder="كلمة السر" autocomplete="current-password" aria-label="كلمة السر" required>
+<div id="lerr" role="alert"></div>
+<button class="main" id="lbtn" type="submit">دخول</button>
+</form></div>
 <script>/** @license
  *
  * jsPDF - PDF Document creation from JavaScript
@@ -682,9 +691,10 @@ async function sync(force){
 }
 const put=async(col,item)=>apply(await api('saveExpense',{expense:item}));
 const remove=async(col,id)=>apply(await api(col==='expenses'?'deleteExpense':'deleteProduct',{id}));
-function askKey(){KEY=(prompt('اكتب كلمة سر النظام')||'').trim();if(KEY)localStorage.setItem('amana-key',KEY);return !!KEY}
+function showLogin(m){$('login').hidden=false;$('lerr').textContent=m||'';$('lpw').value='';setTimeout(()=>$('lpw').focus(),50)}
+function lock(m){KEY='';localStorage.removeItem('amana-key');products=[];sales=[];expenses=[];cart=[];pending=null;rev=-1;render();showLogin(m)}
 function fail(e){
- if(e.code==='AUTH'){KEY='';localStorage.removeItem('amana-key');return 'كلمة السر غير صحيحة. أعد فتح الصفحة وأدخلها تاني.'}
+ if(e.code==='AUTH'){lock('كلمة السر اتغيرت أو غير صحيحة. سجّل الدخول تاني.');return ''}
  if(e.code==='NET')return 'الاتصال بالإنترنت ضعيف أو فصل. اتأكد وجرّب تاني.';
  return e.code&&e.message?e.message:'حصل خطأ غير متوقع. جرّب تاني.';
 }
@@ -695,6 +705,7 @@ async function run(fn){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');$('top').hidden=b.dataset.t!=='admin';say('')});
 $('search').oninput=render;
+$('logout').onclick=()=>lock('');
 $('changePw').onclick=()=>run(async()=>{
  const o=$('oldPw').value,n=$('newPw').value;
  if(!o)return say('اكتب كلمة السر الحالية.');
@@ -743,18 +754,28 @@ $('save').onclick=()=>run(async()=>{
   throw e;
  }
 });
-(async()=>{
- render();
- if(!API_URL||API_URL.includes('PASTE_YOUR')){say('الموقع لسه مش مربوط بالشيت: حط رابط Apps Script في API_URL.');return}
- for(let i=0;i<3;i++){
-  try{if(!KEY&&!askKey()){say('لازم تدخل كلمة السر. أعد فتح الصفحة.');return}await sync(true);say('');break}
-  catch(e){say(fail(e));if(e.code!=='AUTH')break;if(i==2)return}
- }
+let polling=false;
+function startPolling(){
+ if(polling)return;polling=true;
  setInterval(async()=>{
   if(document.hidden||busy||!KEY)return;
   try{await sync(++tick%5===0);if($('msg').textContent===OFF)say('')}catch(e){say(e.code==='NET'?OFF:fail(e))}
  },20000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&KEY)sync().catch(()=>{})});
+}
+$('lf').onsubmit=async ev=>{
+ ev.preventDefault();
+ const k=$('lpw').value;if(!k||$('lbtn').disabled)return;
+ $('lbtn').disabled=true;$('lerr').textContent='';KEY=k;
+ try{await sync(true);localStorage.setItem('amana-key',k);$('login').hidden=true;$('lpw').value='';say('');startPolling()}
+ catch(e){KEY='';$('lerr').textContent=e.code==='AUTH'?'كلمة السر غير صحيحة.':e.code==='NET'?'مفيش اتصال بالسيرفر. اتأكد من النت وجرّب تاني.':(e.code&&e.message)||'حصل خطأ. جرّب تاني.'}
+ $('lbtn').disabled=false;
+};
+(async()=>{
+ render();
+ if(!API_URL||API_URL.includes('PASTE_YOUR')){say('الموقع لسه مش مربوط بالشيت: حط رابط Apps Script في API_URL.');return}
+ if(!KEY){showLogin();return}
+ try{await sync(true);say('');startPolling()}catch(e){const m=fail(e);if(m)say(m);if(e.code==='NET')startPolling()}
 })();
 </script>
 </body>
