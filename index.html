@@ -78,7 +78,7 @@ button:hover{border-color:var(--accent)}
 <div id="msg" role="status">جاري التحميل…</div>
 
 <section id="sell">
-<div class="row"><select id="pick" aria-label="الصنف"></select><input id="qty" type="number" min="1" value="1" aria-label="الكمية"><button id="add">ضيف للفاتورة</button></div>
+<div class="row"><select id="pick" aria-label="الصنف"></select><input id="qty" type="number" min="1" value="1" aria-label="الكمية"><input id="uprice" type="number" min="0" step="any" placeholder="سعر القطعة" aria-label="سعر القطعة"><button id="add">ضيف للفاتورة</button></div>
 <div class="row"><input id="client" placeholder="اسم العميل (اختياري)"><input id="disc" type="number" min="0" step="any" placeholder="خصم بالجنيه (اختياري)"></div>
 <div class="wrap"><table id="cart"></table></div>
 <p class="row"><button class="main" id="save">احفظ الفاتورة</button><button id="prt" hidden>اطبع الفاتورة</button><button id="pdf" hidden>حمّل الفاتورة PDF</button><label style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="autoPrint"> اطبع تلقائياً بعد الحفظ</label></p>
@@ -527,9 +527,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 //# sourceMappingURL=jspdf.umd.min.js.map
 </script>
 <script>
-const API_URL='https://script.google.com/macros/s/AKfycbw6v8UAO6HOVU32nmp7R8RXuf89jUrf0TC_tiks9luy4eHS6DqCt_M_qgtYjMNTaI-efg/exec'; // رابط /exec من Apps Script
+const API_URL='https://script.google.com/macros/s/AKfycbxFVraZP6lTXIUpnbhMqjbj4ImzBrPovxAknYlDIKGxrfCNOygyz6UKiPygBH8o3rzgeQ/exec'; // رابط /exec من Apps Script
 const OFF='مفيش اتصال بالسيرفر دلوقتي، هنحاول تاني تلقائياً.';
-let KEY=localStorage.getItem('amana-key')||'',pending=null,rev=-1,editBase=null,tick=0;
+let priceFor=null,KEY=localStorage.getItem('amana-key')||'',pending=null,rev=-1,editBase=null,tick=0;
 const $=id=>document.getElementById(id);
 let db=null,products=[],sales=[],cart=[],editing=null,busy=false;
 const money=n=>(Math.round(n*100)/100).toLocaleString('ar-EG-u-nu-latn');
@@ -544,9 +544,10 @@ function render(){
  $('sLow').textContent=products.filter(p=>p.count<=p.min).length.toLocaleString('ar-EG-u-nu-latn');
  const sel=$('pick').value;$('pick').replaceChildren(...products.map(p=>new Option(`${p.name} (متاح ${p.count})`,p.id)));
  if(products.some(p=>p.id===sel))$('pick').value=sel;
+ syncPrice();
  const c=$('cart');c.replaceChildren();
  if(!cart.length)row(c,[products.length?'الفاتورة فاضية':'ابدأ بإضافة أصنافك من تبويب «الإدارة»']);
- else{row(c,['الصنف','الكمية','السعر',''],1);cart.forEach((i,n)=>row(c,[i.name,stepper(i),money(i.price*i.qty),btn('شيل',()=>{cart.splice(n,1);render()})]));row(c,['الإجمالي بعد الخصم','',money(Math.max(0,cart.reduce((a,i)=>a+i.price*i.qty,0)-(+$('disc').value||0))),''],1)}
+ else{row(c,['الصنف','الكمية','سعر القطعة','الإجمالي',''],1);cart.forEach((i,n)=>row(c,[i.name,stepper(i),priceBox(i),money(i.price*i.qty),btn('شيل',()=>{cart.splice(n,1);render()})]));row(c,['الإجمالي بعد الخصم','','',money(Math.max(0,cart.reduce((a,i)=>a+i.price*i.qty,0)-(+$('disc').value||0))),''],1)}
  const l=$('list');l.replaceChildren();
  const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text||'';return e};
  const m=$('manage');m.replaceChildren();row(m,['المنتج','سعر الشراء','سعر البيع','الكمية',''],1);
@@ -657,14 +658,27 @@ function actions(x){
  }));
  return box;
 }
+function syncPrice(force){
+ const p=products.find(x=>x.id===$('pick').value);
+ if(!p){$('uprice').value='';priceFor=null;return}
+ if(force||priceFor!==p.id){$('uprice').value=p.price;priceFor=p.id}
+}
+function priceBox(i){
+ const box=document.createElement('span'),e=document.createElement('input');
+ e.type='number';e.min=0;e.step='any';e.value=i.price;e.style.width='96px';e.setAttribute('aria-label','سعر القطعة');
+ e.onchange=()=>{const v=Math.round((+e.value)*100)/100;if(!(v>0)){say('السعر لازم يكون أكبر من صفر.');e.value=i.price;return}i.price=v;render();say(v<i.buy?'تنبيه: سعر البيع أقل من سعر الشراء، هتبيع بخسارة.':'')};
+ box.append(e);
+ if(i.price!==i.list){const s=document.createElement('small');s.textContent=' الأصلي: '+money(i.list);box.append(s)}
+ return box;
+}
 function stepper(i){
  const box=document.createElement('span');
- const step=d=>()=>{const p=products.find(x=>x.id===i.id),q=i.qty+d;if(q<1)return;if(!p||q>p.count)return say('مفيش كمية أكتر في المخزن.');i.qty=q;say('');render()};
+ const step=d=>()=>{const p=products.find(x=>x.id===i.id),q=i.qty+d;if(q<1)return;if(!p||q+cart.filter(x=>x.id===i.id&&x!==i).reduce((a,x)=>a+x.qty,0)>p.count)return say('مفيش كمية أكتر في المخزن.');i.qty=q;say('');render()};
  box.append(btn('−',step(-1)),` ${i.qty.toLocaleString('ar-EG-u-nu-latn')} `,btn('+',step(1)));
  return box;
 }
 $('disc').oninput=render;
-for(const [field,button] of [['qty','add'],['amount','saveE'],['min','saveP']])$(field).onkeydown=e=>{if(e.key==='Enter')$(button).click()};
+for(const [field,button] of [['qty','add'],['uprice','add'],['amount','saveE'],['min','saveP']])$(field).onkeydown=e=>{if(e.key==='Enter')$(button).click()};
 async function api(action,data){
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);
  let j;
@@ -724,12 +738,17 @@ $('saveP').onclick=()=>run(async()=>{
  if(products.some(x=>x.id!==p.id&&norm(x.name)===norm(p.name)))return say('المنتج ده متسجل قبل كده، دوس «عدّل» عليه.');
  apply(await api('saveProduct',{product:p,isNew:!editing,baseCount:editBase}));editing=null;editBase=null;['name','buy','price','count','min'].forEach(k=>$(k).value='');
 });
+$('pick').onchange=()=>syncPrice(true);
 $('add').onclick=()=>{
- const p=products.find(x=>x.id===$('pick').value),q=Math.floor(+$('qty').value);
+ const p=products.find(x=>x.id===$('pick').value),q=Math.floor(+$('qty').value),pr=Math.round((+$('uprice').value)*100)/100;
  if(!p||q<1)return say('اختار صنف وكمية صحيحة.');
- const old=cart.find(i=>i.id===p.id);
- if(q+(old?old.qty:0)>p.count)return say('الكمية المطلوبة أكبر من اللي في المخزن.');
- say('');old?old.qty+=q:cart.push({id:p.id,name:p.name,price:p.price,buy:p.buy,qty:q});render();
+ if(!(pr>0))return say('اكتب سعر القطعة (أكبر من صفر).');
+ const used=cart.filter(i=>i.id===p.id).reduce((a,i)=>a+i.qty,0);
+ if(q+used>p.count)return say('الكمية المطلوبة أكبر من اللي في المخزن.');
+ const old=cart.find(i=>i.id===p.id&&i.price===pr);
+ old?old.qty+=q:cart.push({id:p.id,name:p.name,price:pr,list:p.price,buy:p.buy,qty:q});
+ priceFor=null;render();
+ say(pr<p.buy?'تنبيه: سعر البيع أقل من سعر الشراء، هتبيع بخسارة.':'');
 };
 $('save').onclick=()=>run(async()=>{
  if(!cart.length)return say('ضيف صنف للفاتورة الأول.');
@@ -742,14 +761,14 @@ $('save').onclick=()=>run(async()=>{
  const sig=cartSig();
  if(!pending||pending.sig!==sig)pending={id:uid(),sig};
  try{
-  const j=await api('createSale',{sale:{id:pending.id,client:$('client').value.trim(),discount:disc,items:items.map(i=>({id:i.id,qty:i.qty,price:i.price}))}});
+  const j=await api('createSale',{sale:{id:pending.id,client:$('client').value.trim(),discount:disc,items:items.map(i=>({id:i.id,qty:i.qty,price:i.price,list:i.list}))}});
   apply(j);pending=null;last=sales.find(s=>s.id===j.saleId)||last;
   cart=[];$('client').value='';$('disc').value='';$('pdf').hidden=$('prt').hidden=!last;
   say('الفاتورة اتحفظت.');
   if($('autoPrint').checked&&last)setTimeout(()=>download(last,'print'),300);
  }catch(e){
   if(e.data&&e.data.products){products=e.data.products;sales=e.data.sales;expenses=e.data.expenses;rev=e.data.rev;
-   cart=cart.filter(i=>products.some(p=>p.id===i.id));cart.forEach(i=>{const p=products.find(x=>x.id===i.id);i.price=p.price});pending=null}
+   cart=cart.filter(i=>products.some(p=>p.id===i.id));cart.forEach(i=>{const p=products.find(x=>x.id===i.id);if(i.price===i.list)i.price=p.price;i.list=p.price});pending=null}
   if(e.code==='NET')setTimeout(()=>sync(true).catch(()=>{}),5000);
   throw e;
  }
