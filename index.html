@@ -102,7 +102,7 @@ button:hover{border-color:var(--accent)}
 <h3>تغيير كلمة السر</h3>
 <div class="row">
 <label>كلمة السر الحالية<input id="oldPw" type="password" autocomplete="current-password"></label>
-<label>كلمة السر الجديدة (8 حروف أو أكتر)<input id="newPw" type="password" autocomplete="new-password"></label>
+<label>كلمة السر الجديدة (6 حروف أو أكتر)<input id="newPw" type="password" autocomplete="new-password"></label>
 <label>تأكيد كلمة السر الجديدة<input id="newPw2" type="password" autocomplete="new-password"></label>
 <button class="main" id="changePw">غيّر كلمة السر</button><button id="logout">تسجيل خروج</button>
 </div>
@@ -527,7 +527,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 //# sourceMappingURL=jspdf.umd.min.js.map
 </script>
 <script>
-const API_URL='https://script.google.com/macros/s/AKfycbxVhXpn-ZALU5XkxXd1_nelW6anIIMw63VJhT2qC5LsIr65o9qAcvc_GK5otbUjsMXbdg/exec'; // رابط /exec من Apps Script
+const API_URL='https://script.google.com/macros/s/AKfycbw6v8UAO6HOVU32nmp7R8RXuf89jUrf0TC_tiks9luy4eHS6DqCt_M_qgtYjMNTaI-efg/exec'; // رابط /exec من Apps Script
 const OFF='مفيش اتصال بالسيرفر دلوقتي، هنحاول تاني تلقائياً.';
 let KEY=localStorage.getItem('amana-key')||'',pending=null,rev=-1,editBase=null,tick=0;
 const $=id=>document.getElementById(id);
@@ -709,7 +709,7 @@ $('logout').onclick=()=>lock('');
 $('changePw').onclick=()=>run(async()=>{
  const o=$('oldPw').value,n=$('newPw').value;
  if(!o)return say('اكتب كلمة السر الحالية.');
- if(n.length<8)return say('كلمة السر الجديدة لازم تكون 8 حروف أو أكتر.');
+ if(n.length<6)return say('كلمة السر الجديدة لازم تكون 6 حروف أو أكتر.');
  if(n!==$('newPw2').value)return say('تأكيد كلمة السر مش مطابق.');
  try{await api('changeKey',{key:o,newKey:n})}catch(e){if(e.code==='AUTH')return say('كلمة السر الحالية غلط.');throw e}
  KEY=n;localStorage.setItem('amana-key',n);['oldPw','newPw','newPw2'].forEach(k=>$(k).value='');
