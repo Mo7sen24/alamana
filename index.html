@@ -712,18 +712,18 @@ async function download(x,mode){
   const sum=(k,v)=>{text(k,380,y);text(v,60,y,18,'#17202b','left');y+=34};
   sum('المجموع',money(x.total+(x.discount||0)));sum('الخصم',money(x.discount||0));if(owe(x)>0){sum('المدفوع',money(x.paid));sum('المتبقي على العميل',money(owe(x)))}
   box('#f5b700',40,y-14,360,54);text('المطلوب',380,y+22,24);text(money(x.total),60,y+22,24,'#17202b','left');
-  text('شكراً لتعاملكم معنا',400,h-178,20,'#5d6b7a','center');
+  text('شكراً لتعاملكم معنا',400,h-145,18,'#5d6b7a','center');
    // الفوتر: كارت واحد — اللوجو يمين، وبيانات التحويل شمال
    const vf=new Image(),ip=new Image();vf.src=VFCASH;ip.src=INSTAPAY;await Promise.all([vf.decode(),ip.decode()]);
    // كل لوجو جوه خانة بنفس المقاس من غير ما يتمطّ
    const fit=(im,l,t,bw,bh)=>{const r=Math.min(bw/im.width,bh/im.height);g.drawImage(im,l+(bw-im.width*r)/2,t+(bh-im.height*r)/2,im.width*r,im.height*r)};
-   const top=h-156;
-   box('#f5b700',40,top,720,5);box('#d5dce3',40,top+132,720,1);box('#d5dce3',40,top+5,1,127);box('#d5dce3',759,top+5,1,127);
-   box('#d5dce3',460,top+22,1,94);
-   fit(logo,480,top+16,260,108);
-   text('للتحويل على',250,top+30,16,'#5d6b7a','center');
-   text('01097287685',250,top+68,34,'#17202b','center');
-   fit(ip,75,top+80,160,46);fit(vf,265,top+80,160,46);
+   const top=h-124;
+   box('#f5b700',40,top,720,4);box('#d5dce3',40,top+100,720,1);box('#d5dce3',40,top+4,1,96);box('#d5dce3',759,top+4,1,96);
+   box('#d5dce3',460,top+18,1,70);
+   fit(logo,500,top+12,220,82);
+   text('للتحويل على',250,top+23,13,'#5d6b7a','center');
+   text('01097287685',250,top+53,27,'#17202b','center');
+   fit(ip,110,top+60,130,34);fit(vf,265,top+60,120,34);
    const image=c.toDataURL('image/jpeg',.92);
   if(mode==='print'){
    $('shot').src=image;$('why').textContent='';$('hint').hidden=true;$('view').hidden=false;
